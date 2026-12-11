@@ -1,6 +1,6 @@
 // オフラインでも画面が開けるようにするための Service Worker
 // ファイルを更新したら CACHE の番号を1つ上げると、確実に新しい版に切り替わります
-const CACHE = 'osusowake-v1';
+const CACHE = 'osusowake-v2';
 const SHELL = ['./', './index.html', './style.css', './app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {

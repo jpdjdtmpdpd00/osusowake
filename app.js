@@ -362,7 +362,9 @@ const adRow = d => {
 async function adminView() {
   const on = location.hash === '#admin';
   $('admin').hidden = !on;
-  if (!on || !auth) return;
+  if (!on) { S.adShown = false; return; }
+  if (!S.adShown) { S.adShown = true; requestAnimationFrame(() => $('admin').scrollIntoView({ block: 'start' })); }
+  if (!auth) return;
   const u = auth.currentUser;
   const anon = !u || u.isAnonymous;
   $('adLogin').hidden = !anon; $('adLogout').hidden = anon; $('adReload').hidden = true; $('adBody').hidden = true;
