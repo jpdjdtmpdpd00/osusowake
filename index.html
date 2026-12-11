@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小説のおすそわけ便</title>
+<meta name="description" content="おすすめの小説を1冊送ると、知らない誰かのおすすめ小説が1冊届く。登録不要で使える、小説の交換アプリです。">
+<meta name="theme-color" content="#d4361e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="小説のおすそわけ便">
+<meta property="og:description" content="おすすめの小説を1冊送ると、知らない誰かのおすすめ小説が1冊届く。登録不要で使える、小説の交換アプリです。">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="おすそわけ便">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<div class="top">
+  <nav class="wrap bar">
+    <a class="logo" href="#"><svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="1" width="24" height="18" rx="2" fill="none" stroke="#fff" stroke-width="2"/><path d="M2 2l11 9 11-9" fill="none" stroke="#fff" stroke-width="2"/></svg>小説のおすそわけ便</a>
+    <a href="#shelf">届いた本棚</a>
+    <a href="#rules">ご利用にあたって</a>
+  </nav>
+  <header class="wrap hero">
+    <h1>おすすめを1冊送ると、<br>誰かのおすすめが1冊届く。</h1>
+    <p>好きな小説とおすすめの一言を書いて送ると、あなた宛てに封筒が1通届きます。中身は、知らない誰かが送ってくれた1冊。登録はいりません。</p>
+    <div class="stats" aria-live="polite">
+      <span>みんなの本棚に<b id="stTotal">–</b>冊</span>
+      <span>あなた宛ての封筒<b id="stTickets">–</b>通</span>
+    </div>
+  </header>
+</div>
+
+<div class="band">
+  <main class="wrap grid">
+    <section id="mailbox" aria-labelledby="mbH">
+      <h2 id="mbH" class="sr">あなた宛ての封筒</h2>
+      <div class="env sealed" id="env">
+        <div class="face">
+          <p class="air">PAR AVION<small>おすそわけ便</small></p>
+          <div class="stamp" aria-hidden="true"><svg width="34" height="26" viewBox="0 0 34 26"><path d="M17 5C13 2 7 2 2 3v19c5-1 11-1 15 2 4-3 10-3 15-2V3c-5-1-11-1-15 2zm0 0v19" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>小説<br>1冊</div>
+          <div class="pm" aria-hidden="true">おすそわけ<b id="pmDate"></b>便</div>
+          <p class="to hand">あなたへ</p>
+          <div class="addr"></div>
+          <p class="emsg" id="envMsg" aria-live="polite">郵便受けを確認しています…</p>
+        </div>
+      </div>
+      <article class="letter" id="letter" hidden aria-live="polite">
+        <p class="kick"><span>誰かからのおすすめ</span><span class="tag" id="ltGenre"></span></p>
+        <h2 id="ltTitle"></h2>
+        <p class="au" id="ltAuthor"></p>
+        <p class="lined hand" id="ltNote"></p>
+        <p class="from hand" id="ltFrom"></p>
+        <div class="acts">
+          <a class="lnk" id="ltCalil" href="https://calil.jp/" target="_blank" rel="noopener">図書館で探す（カーリル）</a>
+          <button id="ltBack" type="button">封筒の画面に戻る</button>
+          <button id="ltReport" type="button" class="quiet">通報する</button>
+        </div>
+      </article>
+      <div class="below">
+        <div id="moodWrap" hidden>
+          <p class="lbl">いま読みたい気分は？</p>
+          <div class="chips" id="mood" role="radiogroup" aria-label="読みたいジャンル"></div>
+        </div>
+        <button class="pri" id="openBtn" type="button" hidden>封を開ける</button>
+      </div>
+    </section>
+
+    <section class="panel" id="send" aria-labelledby="sendH">
+      <h2 id="sendH">おすすめを送る</h2>
+      <p class="sub">あなたの好きな1冊を、まだ知らない誰かへ。</p>
+      <form id="f" novalidate>
+        <label for="fTitle">タイトル<em>必須</em><input id="fTitle" maxlength="80" autocomplete="off" placeholder="例：銀河鉄道の夜"></label>
+        <label for="fAuthor">著者<input id="fAuthor" maxlength="60" autocomplete="off" placeholder="例：宮沢賢治"></label>
+        <fieldset><legend>ジャンル</legend><div class="chips" id="fGenres"></div></fieldset>
+        <label for="fNote">おすすめの一言<em>必須</em><textarea id="fNote" maxlength="300" rows="4" placeholder="どんなときに読んでほしい？ 好きなところは？（ネタバレなしで）"></textarea><span class="cnt" id="fCount">0 / 300</span></label>
+        <label for="fName">ニックネーム<input id="fName" maxlength="20" autocomplete="nickname" placeholder="名無しの読書家"></label>
+        <p class="fine">ニックネームとおすすめの一言は、この本を受け取った人に表示されます。本名や連絡先、URLは書かないでください。送信すると<a href="#rules">ご利用にあたって</a>に同意したものとみなします。</p>
+        <p class="warn" id="fWarn" role="alert" hidden></p>
+        <div class="acts"><button class="pri" id="fSubmit">この本を送る</button><button type="button" id="fCancel" hidden>編集をやめる</button></div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<section class="wrap sec" id="shelf" aria-labelledby="shH">
+  <div class="sec-h">
+    <div>
+      <h2 id="shH">届いた本棚</h2>
+      <div class="big"><span><b id="cRecv">0</b>冊 届いた</span><span><b id="cRead">0</b>冊 読んだ</span></div>
+    </div>
+    <div class="tools">
+      <label for="q" class="sr">タイトル・著者で絞り込み</label><input id="q" type="search" placeholder="タイトル・著者で絞り込み">
+      <div class="chips" id="sf" role="radiogroup" aria-label="読書状況で絞り込み"></div>
+    </div>
+  </div>
+  <div class="cards" id="recvList"></div>
+  <p class="empty" id="recvEmpty">まだ封筒を開けていません。開けた本はここに並びます。</p>
+</section>
+
+<section class="wrap sec" id="mine" aria-labelledby="miH">
+  <div class="sec-h"><div><h2 id="miH">あなたが送った本</h2><div class="big"><span><b id="cMine">0</b>冊 送った</span></div></div></div>
+  <div class="rows" id="mineList"></div>
+  <p class="empty" id="mineEmpty">まだ送った本はありません。上のフォームから1冊送ってみましょう。</p>
+</section>
+
+<section class="wrap sec" id="admin" aria-labelledby="adH" hidden>
+  <div class="sec-h">
+    <div><h2 id="adH">管理</h2><p class="fine" id="adWho"></p></div>
+    <div class="tools"><button type="button" id="adLogin" class="pri" hidden>Googleでログイン</button><button type="button" id="adReload" hidden>再読み込み</button><button type="button" id="adLogout" hidden>ログアウト</button></div>
+  </div>
+  <div id="adBody" hidden>
+    <h3 class="sub-h">通報された本</h3>
+    <div class="rows" id="adReported"></div>
+    <h3 class="sub-h">新着の本</h3>
+    <div class="rows" id="adNew"></div>
+    <div class="acts"><button type="button" id="adMore" hidden>もっと見る</button></div>
+  </div>
+</section>
+
+<section class="rulesband" id="rules" aria-labelledby="ruH">
+  <div class="wrap rules-in">
+    <div>
+      <h2 id="ruH">ご利用にあたって</h2>
+      <ul>
+        <li>本名・住所・連絡先・SNSのIDなど、個人を特定できることは書かないでください。</li>
+        <li>誹謗中傷、差別、性的な内容、宣伝やURLの投稿は禁止です。</li>
+        <li>ネタバレは控えめに。読む楽しみを残してください。</li>
+        <li>3件以上通報された本は自動的に届かなくなり、管理者が確認して削除することがあります。</li>
+        <li>届いた本棚は、このブラウザに結びついています。ブラウザのデータを消したり別の端末で開いたりすると、本棚は引き継がれません。</li>
+      </ul>
+    </div>
+    <div class="install">
+      <h3>アプリとして使う</h3>
+      <p>ホーム画面に追加すると、アプリのように開けます。</p>
+      <button type="button" id="installBtn" class="pri" hidden>ホーム画面に追加</button>
+      <p class="fine">iPhone：Safariの共有ボタン →「ホーム画面に追加」<br>Android：Chromeのメニュー →「ホーム画面に追加」</p>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap"><p>小説のおすそわけ便</p></div></footer>
+
+<dialog id="rep" aria-labelledby="repH">
+  <form method="dialog" id="repForm">
+    <h2 id="repH">この本を通報する</h2>
+    <p class="fine">理由を選んでください。通報した本は、あなたの本棚では内容が隠されます。</p>
+    <div class="chips col" id="repReasons"></div>
+    <div class="acts"><button value="ok" class="pri" id="repOk">通報する</button><button value="cancel" type="button" id="repCancel">やめる</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script>setTimeout(function(){if(!window.__oswReady){var m=document.getElementById('envMsg');if(m)m.textContent='読み込めませんでした。通信環境を確認して、ページを再読み込みしてください。'}},15000)</script>
+</body>
+</html>

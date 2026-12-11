@@ -1,0 +1,125 @@
+rules_version = '2';
+
+// 小説のおすそわけ便 — Firestore セキュリティルール
+// Firebase コンソールの Firestore > ルール に貼り付けて「公開」してください。
+// 1か所だけ書き換え：下の ADMIN_EMAIL を、管理に使う Google アカウントのメールアドレスに。
+// （このファイルを GitHub に置くときは、書き換えずに ADMIN_EMAIL のままにしておくと安心です）
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'ADMIN_EMAIL'
+        && request.auth.token.email_verified == true;
+    }
+
+    // app.js の GENRES と同じにする
+    function genres() {
+      return ['ミステリー', 'SF', 'ファンタジー', '恋愛', '青春', '純文学', '歴史・時代', 'ホラー', '冒険', 'その他'];
+    }
+
+    // URL を含まないこと（宣伝・スパム対策）
+    function noLink(s) {
+      return s.lower().split('https?:|www[.]').size() == 1;
+    }
+
+    function textOk(s, minLen, maxLen) {
+      return s is string && s.size() >= minLen && s.size() <= maxLen;
+    }
+
+    // 文字数の上限は、アプリ側（80/60/300/20字）より余裕をもたせています
+    function validBook(d) {
+      return textOk(d.title, 1, 300) && textOk(d.author, 0, 200) && textOk(d.note, 1, 1000) && textOk(d.name, 0, 80)
+        && d.genre in genres()
+        && noLink(d.title) && noLink(d.author) && noLink(d.note) && noLink(d.name)
+        && d.r is number && d.r >= 0 && d.r < 1
+        && d.gr is string
+        && d.gr.split('[|]').size() == 2
+        && d.gr.split('[|]')[0] == d.genre
+        && d.gr.split('[|]')[1].matches('0[.][0-9]{8}');
+    }
+
+    function userDoc(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function reportDoc(bookId, uid) {
+      return /databases/$(database)/documents/reports/$(bookId + '_' + uid);
+    }
+
+    // みんなのおすすめ
+    match /books/{bookId} {
+      allow read: if signedIn();
+
+      // 新規投稿：本人として、users/{uid}.lastPostAt を同時に更新し、前回の投稿から30秒以上あける
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'author', 'genre', 'note', 'name', 'r', 'gr', 'reports', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'title', 'author', 'genre', 'note', 'name', 'r', 'gr', 'reports', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.reports == 0
+        && request.resource.data.createdAt == request.time
+        && validBook(request.resource.data)
+        && getAfter(userDoc(request.auth.uid)).data.lastPostAt == request.time
+        && (!exists(userDoc(request.auth.uid))
+            || get(userDoc(request.auth.uid)).data.lastPostAt < request.time - duration.value(30, 's'));
+
+      allow update: if signedIn() && (
+        isAdmin()
+        // 投稿者による編集
+        || (resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'author', 'genre', 'note', 'name', 'gr'])
+            && validBook(request.resource.data))
+        // 通報：1人1回、reports/{bookId}_{uid} の作成と同時に +1 だけ
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports'])
+            && request.resource.data.reports == resource.data.reports + 1
+            && !exists(reportDoc(bookId, request.auth.uid))
+            && existsAfter(reportDoc(bookId, request.auth.uid)))
+      );
+
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    // 連投制限用（本人だけ）
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastPostAt'])
+        && request.resource.data.lastPostAt == request.time;
+
+      // 届いた本棚（本人だけ）
+      match /received/{bookId} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+
+        allow create: if signedIn() && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/books/$(bookId))
+          && request.resource.data.keys().hasOnly(['title', 'author', 'genre', 'note', 'name', 'status', 'at', 'reported'])
+          && textOk(request.resource.data.title, 1, 300) && textOk(request.resource.data.note, 0, 1000)
+          && request.resource.data.status in ['未読', '読んでる', '読んだ', '見送り'];
+
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reported'])
+          && request.resource.data.status in ['未読', '読んでる', '読んだ', '見送り']
+          && (!('reported' in request.resource.data) || request.resource.data.reported is bool);
+      }
+    }
+
+    // 通報（作成は誰でも1冊1回、読むのと消すのは管理者だけ）
+    match /reports/{reportId} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['bookId', 'uid', 'reason', 'at'])
+        && request.resource.data.bookId is string
+        && reportId == request.resource.data.bookId + '_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.reason in ['不適切な内容', '宣伝・スパム', 'ネタバレ', 'その他']
+        && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/books/$(request.resource.data.bookId)).data.reports
+           == get(/databases/$(database)/documents/books/$(request.resource.data.bookId)).data.reports + 1;
+    }
+  }
+}
